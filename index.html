@@ -22,10 +22,36 @@
       const canvas = document.querySelector("#reef");
       const ctx = canvas.getContext("2d");
       const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0 };
+      const ores = [];
+      const oreTypes = {
+        gold: { density: 3, color: "#ffb84d", size: 6 },
+        quartz: { density: 1.8, color: "#fb72dc", size: 5 },
+        silt: { density: 1, color: "#64d9ff", size: 4 }
+      };
+      let spawnTimer = 0;
       let width = 0;
       let height = 0;
       let lastFrame = 0;
       let dt = 0;
+
+      class Ore {
+        constructor(type, angle) {
+          this.type = type;
+          this.angle = angle;
+          this.radius = 24;
+          this.density = oreTypes[type].density;
+          this.size = oreTypes[type].size;
+        }
+
+        draw(cx, cy) {
+          const x = cx + Math.cos(this.angle) * this.radius;
+          const y = cy + Math.sin(this.angle) * this.radius;
+          ctx.fillStyle = oreTypes[this.type].color;
+          ctx.beginPath();
+          ctx.arc(x, y, this.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       function resize() {
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -41,6 +67,12 @@
         const blend = Math.min(1, dt * 2.8);
         gameState.rpm += (gameState.targetRpm - gameState.rpm) * blend;
         gameState.turbineAngle += dt * (0.3 + gameState.rpm * 0.075);
+        spawnTimer += dt;
+        if (spawnTimer >= 2) {
+          spawnTimer -= 2;
+          const types = Object.keys(oreTypes);
+          ores.push(new Ore(types[Math.floor(Math.random() * types.length)], Math.random() * Math.PI * 2));
+        }
       }
 
       function getLayout() {
@@ -92,6 +124,7 @@
           ctx.stroke();
         }
         ctx.restore();
+        for (const ore of ores) ore.draw(cx, cy);
       }
 
       function frame(timestamp) {
