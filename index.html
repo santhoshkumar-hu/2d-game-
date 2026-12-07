@@ -21,7 +21,12 @@
 
       const canvas = document.querySelector("#reef");
       const ctx = canvas.getContext("2d");
-      const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0 };
+      const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0, collectorAngle: 0 };
+      const pockets = [
+        { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82 },
+        { type: "quartz", label: "MEDIUM", angle: Math.PI / 6, color: "#fb72dc", opening: 0.82 },
+        { type: "silt", label: "LIGHT", angle: 5 * Math.PI / 6, color: "#64d9ff", opening: 0.82 }
+      ];
       const ores = [];
       const oreTypes = {
         gold: { density: 3, color: "#ffb84d", size: 6 },
@@ -67,6 +72,7 @@
         const blend = Math.min(1, dt * 2.8);
         gameState.rpm += (gameState.targetRpm - gameState.rpm) * blend;
         gameState.turbineAngle += dt * (0.3 + gameState.rpm * 0.075);
+        gameState.collectorAngle += dt * 0.08;
         spawnTimer += dt;
         if (spawnTimer >= 2) {
           spawnTimer -= 2;
@@ -105,6 +111,15 @@
         ctx.beginPath();
         ctx.arc(0, 0, outer, 0, Math.PI * 2);
         ctx.stroke();
+        for (const pocket of pockets) {
+          const centerAngle = pocket.angle + gameState.collectorAngle;
+          ctx.strokeStyle = pocket.color;
+          ctx.lineWidth = 7;
+          ctx.shadowColor = pocket.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, outer, centerAngle - pocket.opening / 2, centerAngle + pocket.opening / 2);
+          ctx.stroke();
+        }
         const vent = ctx.createRadialGradient(0, 0, 3, 0, 0, 20);
         vent.addColorStop(0, "#e6fff6");
         vent.addColorStop(0.25, "#00f5d4");
