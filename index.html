@@ -16,10 +16,61 @@
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body { background: #050d1a; }
     canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(3, 10, 22, 0.52);
+      backdrop-filter: blur(4px);
+    }
+    .overlay[hidden] { display: none; }
+    .panel {
+      width: min(440px, 100%);
+      padding: 36px;
+      border: 1px solid rgba(0, 245, 212, 0.34);
+      border-radius: 20px;
+      background: rgba(5, 17, 33, 0.88);
+      box-shadow: 0 0 60px rgba(0, 245, 212, 0.12);
+      text-align: center;
+    }
+    .eyebrow { color: #00f5d4; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
+    h1 { margin: 12px 0; font-size: clamp(32px, 8vw, 48px); line-height: 1; }
+    .description { color: #a9c7c9; line-height: 1.6; }
+    .controls { display: grid; gap: 10px; margin: 24px 0; color: #d7fbf5; font-size: 13px; }
+    .controls span { color: #85aaa9; }
+    button {
+      width: 100%;
+      padding: 14px 20px;
+      border: 0;
+      border-radius: 10px;
+      background: #00d9bd;
+      color: #03151c;
+      font: 800 14px "Segoe UI", sans-serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    button:hover { background: #5bffe5; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   </style>
 </head>
 <body>
   <canvas id="reef" aria-label="Abyssal Foundry game canvas"></canvas>
+  <div class="overlay" id="title-screen">
+    <section class="panel" aria-labelledby="game-title">
+      <div class="eyebrow">A deep-sea sorting game</div>
+      <h1 id="game-title">Abyssal<br>Foundry</h1>
+      <p class="description">Tune the reef turbine, route the ore to matching collectors, and keep the sentries asleep.</p>
+      <div class="controls">
+        <div><strong>↑ / ↓</strong> or mouse wheel <span>— adjust RPM</span></div>
+        <div><strong>Space</strong> <span>— purge clogs and vent ore</span></div>
+        <div><strong>Match ore color</strong> <span>— sort into collector pockets</span></div>
+      </div>
+      <button id="start-shift" type="button">Start Shift</button>
+    </section>
+  </div>
   <script>
     (() => {
       "use strict";
@@ -50,7 +101,8 @@
         hitStopFlash: 0,
         integrity: 100,
         barrierSolid: false,
-        detectionCount: 0
+        detectionCount: 0,
+        started: false
       };
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82, baseOpening: 0.82 },
@@ -204,6 +256,22 @@
           audio.hum.frequency.setTargetAtTime(45 + gameState.rpm * 1.15, now, 0.08);
           audio.filter.frequency.setTargetAtTime(180 + gameState.rpm * 5, now, 0.1);
           audio.humGain.gain.setTargetAtTime(0.002 + gameState.rpm * 0.00022, now, 0.1);
+        }
+        if (!gameState.started) {
+          for (const sentry of sentries) {
+            if (gameState.shift >= sentry.unlockShift) {
+              sentry.progress += sentry.direction * sentry.speed * dt;
+              if (sentry.progress >= 1 || sentry.progress <= 0) {
+                sentry.progress = Math.max(0, Math.min(1, sentry.progress));
+                sentry.direction *= -1;
+              }
+            }
+          }
+          for (const mote of plankton) {
+            mote.angle += dt * (0.025 + gameState.rpm * 0.0012);
+            mote.shimmer += dt * 2;
+          }
+          return;
         }
         gameState.collectorLocked = sentries.some((sentry) => sentry.lockTimer > 0);
         if (!gameState.collectorLocked) gameState.collectorAngle += dt * 0.08;
@@ -619,6 +687,11 @@
         event.preventDefault();
         gameState.targetRpm = Math.max(0, Math.min(100, gameState.targetRpm - Math.sign(event.deltaY) * 4));
       }, { passive: false });
+      document.querySelector("#start-shift").addEventListener("click", () => {
+        initAudio();
+        gameState.started = true;
+        document.querySelector("#title-screen").hidden = true;
+      });
 
       resize();
       requestAnimationFrame(frame);
