@@ -58,9 +58,11 @@
         { type: "silt", label: "LIGHT", angle: 5 * Math.PI / 6, color: "#64d9ff", opening: 0.82, baseOpening: 0.82 }
       ];
       const oreTypes = {
-        gold: { density: 3, color: "#ffb84d", size: 6 },
-        quartz: { density: 1.8, color: "#fb72dc", size: 5 },
-        silt: { density: 1, color: "#64d9ff", size: 4 }
+        gold: { density: 3, color: "#ffb84d", size: 6, pocketType: "gold" },
+        quartz: { density: 1.8, color: "#fb72dc", size: 5, pocketType: "quartz" },
+        silt: { density: 1, color: "#64d9ff", size: 4, pocketType: "silt" },
+        isotope: { density: 1.4, color: "#baffff", size: 5, pocketType: "quartz", volatile: true },
+        nugget: { density: 4.5, color: "#ffe08a", size: 7, pocketType: "gold", heavy: true }
       };
       const ores = [];
       const particles = [];
@@ -88,6 +90,8 @@
           this.radius = 24;
           this.density = oreTypes[type].density;
           this.size = oreTypes[type].size;
+          this.pocketType = oreTypes[type].pocketType;
+          this.decayTimer = oreTypes[type].volatile ? 14 : 0;
           this.trail = [];
         }
       }
@@ -208,7 +212,7 @@
         const spawnInterval = Math.max(0.72, 2 - (gameState.shift - 1) * 0.28);
         if (spawnTimer >= spawnInterval) {
           spawnTimer -= spawnInterval;
-          const types = Object.keys(oreTypes);
+          const types = ["gold", "quartz", "silt", "gold", "quartz", "silt", "silt", "isotope", "nugget"];
           ores.push(new Ore(types[Math.floor(Math.random() * types.length)], Math.random() * TAU));
         }
 
@@ -216,9 +220,19 @@
         const barrierRadius = layout.channels[1];
         for (let index = ores.length - 1; index >= 0; index -= 1) {
           const ore = ores[index];
+          if (ore.decayTimer > 0) {
+            ore.decayTimer -= dt;
+            if (ore.decayTimer <= 0) {
+              emitSparks(layout.cx + Math.cos(ore.angle) * ore.radius, layout.cy + Math.sin(ore.angle) * ore.radius, "#baffff", 12);
+              ores.splice(index, 1);
+              continue;
+            }
+          }
           const previousRadius = ore.radius;
           ore.angle += dt * (0.25 + gameState.rpm * 0.012);
-          ore.radius += dt * (gameState.rpm / Math.max(0.7, ore.density)) * 0.75;
+          if (!ore.heavy || ore.radius >= barrierRadius || gameState.rpm >= 70) {
+            ore.radius += dt * (gameState.rpm / Math.max(0.7, ore.density)) * 0.75;
+          }
           if (gameState.tidePhase < 0.2 && ore.density <= 1.1 && gameState.rpm < 20) {
             ore.radius = Math.max(24, ore.radius - dt * (0.8 + (20 - gameState.rpm) * 0.08));
           }
@@ -250,9 +264,9 @@
               Math.abs(angleDistance(ore.angle, item.angle + gameState.collectorAngle)) < item.opening / 2
             );
             if (pocket) {
-              if (pocket.type === ore.type) {
+              if (pocket.type === ore.pocketType) {
                 gameState.score += 1;
-                gameState.pocketTotals[ore.type] += 1;
+                gameState.pocketTotals[ore.pocketType] += 1;
                 gameState.shiftComplete = Object.values(gameState.pocketTotals).every((count) => count >= gameState.quota);
                 playTone(520 + gameState.score % 5 * 80, 0.24, "sine", 0.07);
               } else {
