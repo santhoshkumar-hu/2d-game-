@@ -21,7 +21,7 @@
 
       const canvas = document.querySelector("#reef");
       const ctx = canvas.getContext("2d");
-      const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0, collectorAngle: 0, elapsed: 0 };
+      const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0, collectorAngle: 0, elapsed: 0, tidePhase: 0.5, tideSpeed: 0.035 };
       gameState.score = 0;
       gameState.pocketTotals = { gold: 0, quartz: 0, silt: 0 };
       gameState.clogMeter = 0;
@@ -94,6 +94,7 @@
       function update(deltaTime) {
         dt = Math.min(deltaTime, 0.05);
         gameState.elapsed += dt;
+        gameState.tidePhase = (Math.sin(gameState.elapsed * gameState.tideSpeed * Math.PI * 2 - Math.PI / 2) + 1) / 2;
         gameState.redFlash = Math.max(0, gameState.redFlash - dt);
         gameState.purgeNoise = Math.max(0, gameState.purgeNoise - dt);
         for (const pocket of pockets) {
