@@ -228,6 +228,23 @@
           ctx.lineTo(mark * outer * 0.17, 5);
           ctx.stroke();
         }
+        const barrierRadius = channels[1];
+        const barrierCount = 12;
+        const barrierSpan = 0.16;
+        ctx.save();
+        ctx.strokeStyle = `rgba(211, 239, 213, ${0.08 + gameState.tidePhase * 0.82})`;
+        ctx.lineWidth = 2 + gameState.tidePhase * 8;
+        ctx.lineCap = "round";
+        ctx.shadowColor = "#c5e8b0";
+        ctx.shadowBlur = gameState.tidePhase > 0.7 ? 14 : 4;
+        for (let segment = 0; segment < barrierCount; segment += 1) {
+          const angle = segment * Math.PI * 2 / barrierCount + 0.08;
+          ctx.beginPath();
+          ctx.arc(0, 0, barrierRadius, angle, angle + barrierSpan);
+          ctx.stroke();
+        }
+        ctx.restore();
+        gameState.barrierSolid = gameState.tidePhase > 0.7;
         ctx.strokeStyle = "rgba(0, 245, 212, 0.42)";
         ctx.lineWidth = 2;
         ctx.shadowColor = "#00f5d4";
