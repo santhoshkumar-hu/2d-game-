@@ -27,6 +27,7 @@
       gameState.clogMeter = 0;
       gameState.quota = 10;
       gameState.redFlash = 0;
+      gameState.purgeNoise = 0;
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82 },
         { type: "quartz", label: "MEDIUM", angle: Math.PI / 6, color: "#fb72dc", opening: 0.82 },
@@ -76,9 +77,20 @@
         return Math.atan2(Math.sin(a - b), Math.cos(a - b));
       }
 
+      function purge() {
+        gameState.clogMeter = 0;
+        gameState.purgeNoise = 1.2;
+        for (const ore of ores) ore.radius = 28;
+        for (const pocket of pockets) {
+          pocket.jamTimer = 0;
+          if (pocket.baseOpening) pocket.opening = pocket.baseOpening;
+        }
+      }
+
       function update(deltaTime) {
         dt = Math.min(deltaTime, 0.05);
         gameState.redFlash = Math.max(0, gameState.redFlash - dt);
+        gameState.purgeNoise = Math.max(0, gameState.purgeNoise - dt);
         for (const pocket of pockets) {
           if (pocket.jamTimer > 0) {
             pocket.jamTimer = Math.max(0, pocket.jamTimer - dt);
@@ -223,6 +235,10 @@
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
           gameState.targetRpm = Math.max(0, Math.min(100, gameState.targetRpm + (event.key === "ArrowUp" ? 5 : -5)));
+        }
+        if (event.code === "Space") {
+          event.preventDefault();
+          if (!event.repeat) purge();
         }
       });
       canvas.addEventListener("wheel", (event) => {
