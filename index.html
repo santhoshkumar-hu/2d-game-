@@ -37,6 +37,9 @@
         tidePhase: 0.5,
         tideSpeed: 0.035,
         score: 0,
+        shift: 1,
+        shiftComplete: false,
+        gameOver: false,
         quota: 10,
         pocketTotals: { gold: 0, quartz: 0, silt: 0 },
         clogMeter: 0,
@@ -68,8 +71,9 @@
         shimmer: Math.random() * TAU
       }));
       const sentries = [
-        { progress: 0.18, direction: 1, speed: 0.11, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false },
-        { progress: 0.76, direction: -1, speed: 0.09, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false }
+        { progress: 0.18, direction: 1, speed: 0.11, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false, unlockShift: 1 },
+        { progress: 0.76, direction: -1, speed: 0.09, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false, unlockShift: 1 },
+        { progress: 0.5, direction: 1, speed: 0.13, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false, unlockShift: 3 }
       ];
       const audio = { context: null, filter: null, hum: null, humGain: null };
       let width = 0;
@@ -167,12 +171,14 @@
 
       function update(deltaTime) {
         const dt = Math.min(deltaTime, 0.05);
+        if (gameState.shiftComplete || gameState.gameOver) return;
         if (gameState.hitStop > 0) {
           gameState.hitStop = Math.max(0, gameState.hitStop - dt);
           gameState.hitStopFlash = Math.max(0, gameState.hitStopFlash - dt);
           return;
         }
         gameState.elapsed += dt;
+        gameState.tideSpeed = 0.035 + (gameState.shift - 1) * 0.008;
         gameState.tidePhase = (Math.sin(gameState.elapsed * gameState.tideSpeed * TAU - Math.PI / 2) + 1) / 2;
         gameState.barrierSolid = gameState.tidePhase > 0.7;
         gameState.redFlash = Math.max(0, gameState.redFlash - dt);
@@ -199,8 +205,9 @@
         if (!gameState.collectorLocked) gameState.collectorAngle += dt * 0.08;
 
         spawnTimer += dt;
-        if (spawnTimer >= 2) {
-          spawnTimer -= 2;
+        const spawnInterval = Math.max(0.72, 2 - (gameState.shift - 1) * 0.28);
+        if (spawnTimer >= spawnInterval) {
+          spawnTimer -= spawnInterval;
           const types = Object.keys(oreTypes);
           ores.push(new Ore(types[Math.floor(Math.random() * types.length)], Math.random() * TAU));
         }
@@ -229,6 +236,7 @@
               8
             );
             for (const sentry of sentries) {
+              if (gameState.shift < sentry.unlockShift) continue;
               const sentryX = layout.cx - layout.outer * 0.78 + layout.outer * 1.56 * sentry.progress;
               if (Math.hypot(sentryX - (layout.cx + Math.cos(ore.angle) * barrierRadius),
                   Math.sin(ore.angle) * barrierRadius) < 180) {
@@ -245,9 +253,12 @@
               if (pocket.type === ore.type) {
                 gameState.score += 1;
                 gameState.pocketTotals[ore.type] += 1;
+                gameState.shiftComplete = Object.values(gameState.pocketTotals).every((count) => count >= gameState.quota);
                 playTone(520 + gameState.score % 5 * 80, 0.24, "sine", 0.07);
               } else {
                 gameState.clogMeter += 1;
+                gameState.integrity = Math.max(0, gameState.integrity - 8);
+                gameState.gameOver = gameState.integrity <= 0;
                 pocket.jamTimer = 3;
                 pocket.opening = 0.34;
                 gameState.redFlash = 0.32;
@@ -265,6 +276,7 @@
         }
 
         for (const sentry of sentries) {
+          if (gameState.shift < sentry.unlockShift) continue;
           if (sentry.alertLevel < 30) {
             sentry.progress += sentry.direction * sentry.speed * dt;
             if (sentry.progress >= 1 || sentry.progress <= 0) {
@@ -311,6 +323,7 @@
 
       function drawSentries({ cx, cy, outer }) {
         for (const sentry of sentries) {
+          if (gameState.shift < sentry.unlockShift) continue;
           const x = cx - outer * 0.78 + outer * 1.56 * sentry.progress;
           const y = cy;
           ctx.fillStyle = "#b9c9c7";
@@ -539,7 +552,7 @@
         ctx.font = "600 14px 'Segoe UI', sans-serif";
         ctx.fillStyle = "#d7fbf5";
         ctx.shadowBlur = 0;
-        ctx.fillText(`SCORE  ${gameState.score}`, 24, 34);
+        ctx.fillText(`SCORE  ${gameState.score}     SHIFT ${gameState.shift}/5`, 24, 34);
 
         const barHeight = Math.min(170, height * 0.3);
         const barTop = (height - barHeight) / 2;
