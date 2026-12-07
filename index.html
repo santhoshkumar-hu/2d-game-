@@ -34,6 +34,10 @@
         { type: "silt", label: "LIGHT", angle: 5 * Math.PI / 6, color: "#64d9ff", opening: 0.82 }
       ];
       const ores = [];
+      const sentries = [
+        { progress: 0.18, direction: 1, speed: 0.11 },
+        { progress: 0.76, direction: -1, speed: 0.09 }
+      ];
       const oreTypes = {
         gold: { density: 3, color: "#ffb84d", size: 6 },
         quartz: { density: 1.8, color: "#fb72dc", size: 5 },
@@ -133,6 +137,32 @@
               ore.radius = outer;
             }
           }
+          for (const sentry of sentries) {
+            sentry.progress += sentry.direction * sentry.speed * dt;
+            if (sentry.progress >= 1 || sentry.progress <= 0) {
+              sentry.progress = Math.max(0, Math.min(1, sentry.progress));
+              sentry.direction *= -1;
+            }
+          }
+        }
+
+        function drawSentries({ cx, cy, outer }) {
+          ctx.save();
+          for (const sentry of sentries) {
+            const x = cx - outer * 0.78 + outer * 1.56 * sentry.progress;
+            const y = cy;
+            ctx.fillStyle = "#b9c9c7";
+            ctx.shadowColor = "#9ce5df";
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(x, y, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#223948";
+            ctx.beginPath();
+            ctx.arc(x + 2, y - 1, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
       }
 
@@ -149,6 +179,20 @@
         const { cx, cy, outer, channels } = getLayout();
         ctx.save();
         ctx.translate(cx, cy);
+        ctx.strokeStyle = "rgba(133, 158, 163, 0.65)";
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(-outer * 0.8, 0);
+        ctx.lineTo(outer * 0.8, 0);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(220, 244, 238, 0.22)";
+        ctx.lineWidth = 1;
+        for (let mark = -4; mark <= 4; mark += 1) {
+          ctx.beginPath();
+          ctx.moveTo(mark * outer * 0.17, -5);
+          ctx.lineTo(mark * outer * 0.17, 5);
+          ctx.stroke();
+        }
         ctx.strokeStyle = "rgba(0, 245, 212, 0.42)";
         ctx.lineWidth = 2;
         ctx.shadowColor = "#00f5d4";
@@ -210,6 +254,7 @@
         }
         ctx.restore();
         for (const ore of ores) ore.draw(cx, cy);
+        drawSentries({ cx, cy, outer });
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
