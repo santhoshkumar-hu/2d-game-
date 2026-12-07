@@ -136,6 +136,9 @@
           const previousRadius = ore.radius;
           ore.angle += dt * (0.25 + gameState.rpm * 0.012);
           ore.radius += dt * (gameState.rpm / Math.max(0.7, ore.density)) * 0.75;
+          if (gameState.tidePhase < 0.2 && ore.density <= 1.1 && gameState.rpm < 20) {
+            ore.radius = Math.max(24, ore.radius - dt * (0.8 + (20 - gameState.rpm) * 0.08));
+          }
           const barrierRadius = getLayout().channels[1];
           const barrierAngle = ((ore.angle - 0.08) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
           const barrierSegment = Math.floor(barrierAngle / (Math.PI * 2 / 12));
