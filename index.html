@@ -71,6 +71,16 @@
       <button id="start-shift" type="button">Start Shift</button>
     </section>
   </div>
+  <div class="overlay" id="summary-screen" hidden>
+    <section class="panel" aria-labelledby="summary-title" aria-live="polite">
+      <div class="eyebrow" id="summary-shift">Shift 1</div>
+      <h1 id="summary-title">Shift Complete</h1>
+      <p class="description" id="summary-stats"></p>
+      <div class="controls" id="summary-rating"></div>
+      <button id="continue-shift" type="button">Next Shift</button>
+      <button id="retry-shift" type="button" style="margin-top: 10px; background: #193847; color: #d7fbf5;">Retry Shift</button>
+    </section>
+  </div>
   <script>
     (() => {
       "use strict";
@@ -88,6 +98,9 @@
         tidePhase: 0.5,
         tideSpeed: 0.035,
         score: 0,
+        shiftScore: 0,
+        attempts: 0,
+        mismatches: 0,
         shift: 1,
         shiftComplete: false,
         gameOver: false,
@@ -334,11 +347,15 @@
             if (pocket) {
               if (pocket.type === ore.pocketType) {
                 gameState.score += 1;
+                gameState.shiftScore += 1;
+                gameState.attempts += 1;
                 gameState.pocketTotals[ore.pocketType] += 1;
                 gameState.shiftComplete = Object.values(gameState.pocketTotals).every((count) => count >= gameState.quota);
                 playTone(520 + gameState.score % 5 * 80, 0.24, "sine", 0.07);
               } else {
                 gameState.clogMeter += 1;
+                gameState.attempts += 1;
+                gameState.mismatches += 1;
                 gameState.integrity = Math.max(0, gameState.integrity - 8);
                 gameState.gameOver = gameState.integrity <= 0;
                 pocket.jamTimer = 3;
@@ -638,7 +655,6 @@
 
         const barHeight = Math.min(170, height * 0.3);
         const barTop = (height - barHeight) / 2;
-        gameState.integrity = Math.max(0, 100 - gameState.clogMeter * 8);
         ctx.font = "700 9px 'Segoe UI', sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#bed7d4";
@@ -668,7 +684,56 @@
         lastFrame = timestamp;
         update(deltaTime);
         draw();
+        syncSummary();
         requestAnimationFrame(frame);
+      }
+
+      function resetShift(shift) {
+        gameState.shift = shift;
+        gameState.started = true;
+        gameState.shiftComplete = false;
+        gameState.gameOver = false;
+        gameState.shiftScore = 0;
+        gameState.attempts = 0;
+        gameState.mismatches = 0;
+        gameState.detectionCount = 0;
+        gameState.clogMeter = 0;
+        gameState.integrity = 100;
+        gameState.pocketTotals = { gold: 0, quartz: 0, silt: 0 };
+        gameState.targetRpm = 0;
+        gameState.rpm = 0;
+        ores.length = 0;
+        spawnTimer = 0;
+        for (const pocket of pockets) {
+          pocket.jamTimer = 0;
+          pocket.opening = pocket.baseOpening;
+        }
+        for (const sentry of sentries) {
+          sentry.alertLevel = 0;
+          sentry.state = "Dormant";
+          sentry.lockTimer = 0;
+          sentry.wasDetected = false;
+        }
+        document.querySelector("#title-screen").hidden = true;
+        document.querySelector("#summary-screen").hidden = true;
+      }
+
+      function syncSummary() {
+        if (!gameState.shiftComplete && !gameState.gameOver) return;
+        const accuracy = gameState.attempts ? Math.round(gameState.shiftScore / gameState.attempts * 100) : 0;
+        const stealth = gameState.detectionCount === 0 ? "Undetected" : gameState.detectionCount < 4 ? "Faint Echo" : "Hunted";
+        document.querySelector("#summary-shift").textContent = `Shift ${gameState.shift} / 5`;
+        document.querySelector("#summary-title").textContent = gameState.gameOver
+          ? "Reef Overrun"
+          : gameState.shift === 5 ? "Reef Stabilized" : "Shift Complete";
+        document.querySelector("#summary-stats").textContent =
+          `${gameState.shiftScore} ores sorted · ${accuracy}% accuracy · ${gameState.detectionCount} sentry detections`;
+        document.querySelector("#summary-rating").textContent = `Stealth rating: ${stealth}`;
+        const nextButton = document.querySelector("#continue-shift");
+        nextButton.disabled = gameState.gameOver || gameState.shift >= 5;
+        nextButton.textContent = gameState.gameOver ? "Shift Failed"
+          : gameState.shift >= 5 ? "All Shifts Complete" : "Next Shift";
+        document.querySelector("#summary-screen").hidden = false;
       }
 
       window.addEventListener("resize", resize);
@@ -689,8 +754,14 @@
       }, { passive: false });
       document.querySelector("#start-shift").addEventListener("click", () => {
         initAudio();
-        gameState.started = true;
-        document.querySelector("#title-screen").hidden = true;
+        resetShift(1);
+      });
+      document.querySelector("#continue-shift").addEventListener("click", () => {
+        if (gameState.shift < 5) resetShift(gameState.shift + 1);
+      });
+      document.querySelector("#retry-shift").addEventListener("click", () => {
+        gameState.score = Math.max(0, gameState.score - gameState.shiftScore);
+        resetShift(gameState.shift);
       });
 
       resize();
