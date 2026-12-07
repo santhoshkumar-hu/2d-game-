@@ -28,6 +28,7 @@
       gameState.quota = 10;
       gameState.redFlash = 0;
       gameState.purgeNoise = 0;
+      gameState.integrity = 100;
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82 },
         { type: "quartz", label: "MEDIUM", angle: Math.PI / 6, color: "#fb72dc", opening: 0.82 },
@@ -432,6 +433,21 @@
         ctx.fillStyle = "#d7fbf5";
         ctx.shadowBlur = 0;
         ctx.fillText(`SCORE  ${gameState.score}`, 24, 34);
+        const barHeight = Math.min(170, height * 0.3);
+        const barTop = (height - barHeight) / 2;
+        gameState.integrity = Math.max(0, 100 - gameState.clogMeter * 8);
+        ctx.font = "700 9px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#bed7d4";
+        ctx.fillText("TIDE", 25, barTop - 9);
+        ctx.fillText("REEF", width - 25, barTop - 9);
+        ctx.fillStyle = "rgba(161, 190, 188, 0.22)";
+        ctx.fillRect(21, barTop, 8, barHeight);
+        ctx.fillRect(width - 29, barTop, 8, barHeight);
+        ctx.fillStyle = gameState.tidePhase > 0.7 ? "#ffbd68" : "#4ed8e8";
+        ctx.fillRect(21, barTop + barHeight * (1 - gameState.tidePhase), 8, barHeight * gameState.tidePhase);
+        ctx.fillStyle = gameState.integrity < 35 ? "#ff5570" : "#68ffc0";
+        ctx.fillRect(width - 29, barTop + barHeight * (1 - gameState.integrity / 100), 8, barHeight * gameState.integrity / 100);
         ctx.restore();
         if (gameState.redFlash > 0) {
           ctx.fillStyle = `rgba(255, 45, 70, ${gameState.redFlash * 0.18})`;
