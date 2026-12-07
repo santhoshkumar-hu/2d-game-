@@ -40,9 +40,41 @@
         dt = Math.min(deltaTime, 0.05);
       }
 
+      function getLayout() {
+        const cx = width / 2;
+        const cy = height / 2;
+        const outer = Math.max(100, Math.min(width * 0.36, height * 0.39, 320));
+        return { cx, cy, outer, channels: [outer * 0.36, outer * 0.55, outer * 0.74] };
+      }
+
       function draw() {
         ctx.fillStyle = "#050d1a";
         ctx.fillRect(0, 0, width, height);
+        const { cx, cy, outer, channels } = getLayout();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.42)";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "#00f5d4";
+        ctx.shadowBlur = 12;
+        for (const radius of channels) {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, outer, 0, Math.PI * 2);
+        ctx.stroke();
+        const vent = ctx.createRadialGradient(0, 0, 3, 0, 0, 20);
+        vent.addColorStop(0, "#e6fff6");
+        vent.addColorStop(0.25, "#00f5d4");
+        vent.addColorStop(1, "rgba(0, 245, 212, 0)");
+        ctx.fillStyle = vent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       function frame(timestamp) {
