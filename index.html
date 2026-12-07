@@ -131,6 +131,7 @@
       };
       const ores = [];
       const particles = [];
+      const particlePool = [];
       const plankton = Array.from({ length: 90 }, () => ({
         angle: Math.random() * TAU,
         radiusRatio: Math.random() * 1.18,
@@ -162,6 +163,7 @@
       }
 
       function resize() {
+        // Cap high-DPI backing resolution to keep the full-screen canvas responsive.
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         width = window.innerWidth;
         height = window.innerHeight;
@@ -185,7 +187,8 @@
         for (let index = 0; index < count; index += 1) {
           const angle = Math.random() * TAU;
           const speed = 25 + Math.random() * 75;
-          particles.push({
+          const particle = particlePool.pop() || {};
+          Object.assign(particle, {
             x, y,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
@@ -193,6 +196,7 @@
             maxLife: 0.65,
             color
           });
+          particles.push(particle);
         }
       }
 
@@ -311,6 +315,7 @@
           }
           const previousRadius = ore.radius;
           ore.angle += dt * (0.25 + gameState.rpm * 0.012);
+          // Heavy ore stalls at the middle channel until the turbine reaches burst RPM.
           if (!ore.heavy || ore.radius >= barrierRadius || gameState.rpm >= 70) {
             ore.radius += dt * (gameState.rpm / Math.max(0.7, ore.density)) * 0.75;
           }
@@ -412,7 +417,10 @@
           particle.y += particle.vy * dt;
           particle.vx *= 0.97;
           particle.vy *= 0.97;
-          if (particle.life <= 0) particles.splice(index, 1);
+          if (particle.life <= 0) {
+            particles.splice(index, 1);
+            if (particlePool.length < 128) particlePool.push(particle);
+          }
         }
         for (const mote of plankton) {
           mote.angle += dt * (0.025 + gameState.rpm * 0.0012) * (mote.radiusRatio < 0.55 ? 0.7 : 1);
