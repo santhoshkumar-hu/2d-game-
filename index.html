@@ -42,6 +42,9 @@
         clogMeter: 0,
         redFlash: 0,
         purgeNoise: 0,
+        screenShake: 0,
+        hitStop: 0,
+        hitStopFlash: 0,
         integrity: 100,
         barrierSolid: false
       };
@@ -130,11 +133,18 @@
 
       function update(deltaTime) {
         const dt = Math.min(deltaTime, 0.05);
+        if (gameState.hitStop > 0) {
+          gameState.hitStop = Math.max(0, gameState.hitStop - dt);
+          gameState.hitStopFlash = Math.max(0, gameState.hitStopFlash - dt);
+          return;
+        }
         gameState.elapsed += dt;
         gameState.tidePhase = (Math.sin(gameState.elapsed * gameState.tideSpeed * TAU - Math.PI / 2) + 1) / 2;
         gameState.barrierSolid = gameState.tidePhase > 0.7;
         gameState.redFlash = Math.max(0, gameState.redFlash - dt);
         gameState.purgeNoise = Math.max(0, gameState.purgeNoise - dt);
+        gameState.screenShake = Math.max(0, gameState.screenShake - dt);
+        gameState.hitStopFlash = Math.max(0, gameState.hitStopFlash - dt);
         for (const pocket of pockets) {
           if (pocket.jamTimer > 0) {
             pocket.jamTimer = Math.max(0, pocket.jamTimer - dt);
@@ -171,6 +181,7 @@
           if (gameState.barrierSolid && previousRadius < barrierRadius && ore.radius >= barrierRadius &&
               Math.abs(angleDistance(ore.angle, barrierCenter)) < 0.08) {
             ore.radius = barrierRadius - 18;
+            gameState.screenShake = 0.15;
             emitSparks(
               layout.cx + Math.cos(ore.angle) * barrierRadius,
               layout.cy + Math.sin(ore.angle) * barrierRadius,
@@ -230,6 +241,8 @@
           } else if (sentry.alertLevel >= 100) {
             sentry.state = "Awake";
             sentry.lockTimer = 4;
+            gameState.hitStop = 0.05;
+            gameState.hitStopFlash = 0.12;
           } else {
             sentry.state = sentry.alertLevel > 0 ? "Suspicious" : "Dormant";
           }
@@ -288,6 +301,11 @@
       function draw() {
         ctx.fillStyle = "#050d1a";
         ctx.fillRect(0, 0, width, height);
+        ctx.save();
+        if (gameState.screenShake > 0) {
+          const strength = gameState.screenShake * 24;
+          ctx.translate((Math.random() - 0.5) * strength, (Math.random() - 0.5) * strength);
+        }
         const { cx, cy, outer, channels } = getLayout();
 
         for (const mote of plankton) {
@@ -494,6 +512,10 @@
         ctx.fillRect(width - 29, barTop + barHeight * (1 - gameState.integrity / 100), 8, barHeight * gameState.integrity / 100);
         ctx.restore();
 
+        if (gameState.hitStopFlash > 0) {
+          ctx.fillStyle = `rgba(176, 255, 247, ${gameState.hitStopFlash * 2.2})`;
+          ctx.fillRect(0, 0, width, height);
+        }
         if (gameState.redFlash > 0) {
           ctx.fillStyle = `rgba(255, 45, 70, ${gameState.redFlash * 0.18})`;
           ctx.fillRect(0, 0, width, height);
