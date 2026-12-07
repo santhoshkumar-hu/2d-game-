@@ -26,6 +26,7 @@
       gameState.pocketTotals = { gold: 0, quartz: 0, silt: 0 };
       gameState.clogMeter = 0;
       gameState.quota = 10;
+      gameState.redFlash = 0;
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82 },
         { type: "quartz", label: "MEDIUM", angle: Math.PI / 6, color: "#fb72dc", opening: 0.82 },
@@ -77,6 +78,13 @@
 
       function update(deltaTime) {
         dt = Math.min(deltaTime, 0.05);
+        gameState.redFlash = Math.max(0, gameState.redFlash - dt);
+        for (const pocket of pockets) {
+          if (pocket.jamTimer > 0) {
+            pocket.jamTimer = Math.max(0, pocket.jamTimer - dt);
+            if (pocket.jamTimer === 0) pocket.opening = pocket.baseOpening;
+          }
+        }
         const blend = Math.min(1, dt * 2.8);
         gameState.rpm += (gameState.targetRpm - gameState.rpm) * blend;
         gameState.turbineAngle += dt * (0.3 + gameState.rpm * 0.075);
@@ -102,6 +110,10 @@
                 gameState.pocketTotals[ore.type] += 1;
               } else {
                 gameState.clogMeter += 1;
+                pocket.jamTimer = 3;
+                pocket.baseOpening = pocket.baseOpening || pocket.opening;
+                pocket.opening = 0.34;
+                gameState.redFlash = 0.32;
               }
               ores.splice(index, 1);
             } else {
@@ -192,6 +204,10 @@
         ctx.shadowBlur = 0;
         ctx.fillText(`SCORE  ${gameState.score}`, 24, 34);
         ctx.restore();
+        if (gameState.redFlash > 0) {
+          ctx.fillStyle = `rgba(255, 45, 70, ${gameState.redFlash * 0.18})`;
+          ctx.fillRect(0, 0, width, height);
+        }
       }
 
       function frame(timestamp) {
