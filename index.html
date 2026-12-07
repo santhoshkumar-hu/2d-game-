@@ -21,7 +21,7 @@
 
       const canvas = document.querySelector("#reef");
       const ctx = canvas.getContext("2d");
-      const gameState = { rpm: 0 };
+      const gameState = { rpm: 0, targetRpm: 0, turbineAngle: 0 };
       let width = 0;
       let height = 0;
       let lastFrame = 0;
@@ -38,6 +38,9 @@
 
       function update(deltaTime) {
         dt = Math.min(deltaTime, 0.05);
+        const blend = Math.min(1, dt * 2.8);
+        gameState.rpm += (gameState.targetRpm - gameState.rpm) * blend;
+        gameState.turbineAngle += dt * (0.3 + gameState.rpm * 0.075);
       }
 
       function getLayout() {
@@ -74,6 +77,20 @@
         ctx.beginPath();
         ctx.arc(0, 0, 20, 0, Math.PI * 2);
         ctx.fill();
+        ctx.rotate(gameState.turbineAngle);
+        ctx.fillStyle = "#ffb84d";
+        ctx.strokeStyle = "#ffe4a8";
+        ctx.lineWidth = 2;
+        for (let blade = 0; blade < 4; blade += 1) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(7, -4);
+          ctx.quadraticCurveTo(27, -18, 30, -3);
+          ctx.quadraticCurveTo(23, 4, 7, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -86,6 +103,16 @@
       }
 
       window.addEventListener("resize", resize);
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          gameState.targetRpm = Math.max(0, Math.min(100, gameState.targetRpm + (event.key === "ArrowUp" ? 5 : -5)));
+        }
+      });
+      canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        gameState.targetRpm = Math.max(0, Math.min(100, gameState.targetRpm - Math.sign(event.deltaY) * 4));
+      }, { passive: false });
       resize();
       requestAnimationFrame(frame);
     })();
