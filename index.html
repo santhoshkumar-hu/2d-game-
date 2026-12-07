@@ -35,8 +35,8 @@
       ];
       const ores = [];
       const sentries = [
-        { progress: 0.18, direction: 1, speed: 0.11 },
-        { progress: 0.76, direction: -1, speed: 0.09 }
+        { progress: 0.18, direction: 1, speed: 0.11, alertLevel: 0 },
+        { progress: 0.76, direction: -1, speed: 0.09, alertLevel: 0 }
       ];
       const oreTypes = {
         gold: { density: 3, color: "#ffb84d", size: 6 },
@@ -143,6 +143,10 @@
               sentry.progress = Math.max(0, Math.min(1, sentry.progress));
               sentry.direction *= -1;
             }
+            const x = width / 2 - outer * 0.78 + outer * 1.56 * sentry.progress;
+            const noiseRadius = gameState.rpm * 2.5 + gameState.purgeNoise * 40;
+            const detected = Math.hypot(x - width / 2, height / 2 - height / 2) <= noiseRadius;
+            sentry.alertLevel = Math.max(0, Math.min(100, sentry.alertLevel + (detected ? 32 : -18) * dt));
           }
         }
 
