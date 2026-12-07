@@ -46,7 +46,8 @@
         hitStop: 0,
         hitStopFlash: 0,
         integrity: 100,
-        barrierSolid: false
+        barrierSolid: false,
+        detectionCount: 0
       };
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82, baseOpening: 0.82 },
@@ -67,9 +68,10 @@
         shimmer: Math.random() * TAU
       }));
       const sentries = [
-        { progress: 0.18, direction: 1, speed: 0.11, alertLevel: 0, state: "Dormant", lockTimer: 0 },
-        { progress: 0.76, direction: -1, speed: 0.09, alertLevel: 0, state: "Dormant", lockTimer: 0 }
+        { progress: 0.18, direction: 1, speed: 0.11, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false },
+        { progress: 0.76, direction: -1, speed: 0.09, alertLevel: 0, state: "Dormant", lockTimer: 0, wasDetected: false }
       ];
+      const audio = { context: null, filter: null, hum: null, humGain: null };
       let width = 0;
       let height = 0;
       let lastFrame = 0;
@@ -121,6 +123,38 @@
         }
       }
 
+      function initAudio() {
+        if (audio.context || !window.AudioContext) return;
+        audio.context = new window.AudioContext();
+        audio.filter = audio.context.createBiquadFilter();
+        audio.filter.type = "lowpass";
+        audio.filter.frequency.value = 180;
+        audio.hum = audio.context.createOscillator();
+        audio.hum.type = "sawtooth";
+        audio.hum.frequency.value = 45;
+        audio.humGain = audio.context.createGain();
+        audio.humGain.gain.value = 0.002;
+        audio.hum.connect(audio.filter);
+        audio.filter.connect(audio.humGain);
+        audio.humGain.connect(audio.context.destination);
+        audio.hum.start();
+      }
+
+      function playTone(frequency, duration, waveform, volume) {
+        if (!audio.context) return;
+        const oscillator = audio.context.createOscillator();
+        const gain = audio.context.createGain();
+        const now = audio.context.currentTime;
+        oscillator.type = waveform;
+        oscillator.frequency.setValueAtTime(frequency, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        oscillator.connect(gain);
+        gain.connect(audio.context.destination);
+        oscillator.start(now);
+        oscillator.stop(now + duration);
+      }
+
       function purge() {
         gameState.clogMeter = 0;
         gameState.purgeNoise = 1.2;
@@ -155,6 +189,12 @@
         const blend = Math.min(1, dt * 2.8);
         gameState.rpm += (gameState.targetRpm - gameState.rpm) * blend;
         gameState.turbineAngle += dt * (0.3 + gameState.rpm * 0.075);
+        if (audio.context) {
+          const now = audio.context.currentTime;
+          audio.hum.frequency.setTargetAtTime(45 + gameState.rpm * 1.15, now, 0.08);
+          audio.filter.frequency.setTargetAtTime(180 + gameState.rpm * 5, now, 0.1);
+          audio.humGain.gain.setTargetAtTime(0.002 + gameState.rpm * 0.00022, now, 0.1);
+        }
         gameState.collectorLocked = sentries.some((sentry) => sentry.lockTimer > 0);
         if (!gameState.collectorLocked) gameState.collectorAngle += dt * 0.08;
 
@@ -205,6 +245,7 @@
               if (pocket.type === ore.type) {
                 gameState.score += 1;
                 gameState.pocketTotals[ore.type] += 1;
+                playTone(520 + gameState.score % 5 * 80, 0.24, "sine", 0.07);
               } else {
                 gameState.clogMeter += 1;
                 pocket.jamTimer = 3;
@@ -234,6 +275,11 @@
           const x = layout.cx - layout.outer * 0.78 + layout.outer * 1.56 * sentry.progress;
           const noiseRadius = gameState.rpm * 2.5 + gameState.purgeNoise * 40;
           const detected = Math.abs(x - layout.cx) <= noiseRadius;
+          if (detected && !sentry.wasDetected) {
+            gameState.detectionCount += 1;
+            playTone(270, 0.32, "triangle", 0.09);
+          }
+          sentry.wasDetected = detected;
           sentry.alertLevel = Math.max(0, Math.min(100, sentry.alertLevel + (detected ? 32 : -18) * dt));
           if (sentry.lockTimer > 0) {
             sentry.lockTimer = Math.max(0, sentry.lockTimer - dt);
@@ -532,6 +578,7 @@
 
       window.addEventListener("resize", resize);
       window.addEventListener("keydown", (event) => {
+        initAudio();
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
           gameState.targetRpm = Math.max(0, Math.min(100, gameState.targetRpm + (event.key === "ArrowUp" ? 5 : -5)));
