@@ -25,6 +25,7 @@
       gameState.score = 0;
       gameState.pocketTotals = { gold: 0, quartz: 0, silt: 0 };
       gameState.clogMeter = 0;
+      gameState.quota = 10;
       const pockets = [
         { type: "gold", label: "HEAVY", angle: -Math.PI / 2, color: "#ffb84d", opening: 0.82 },
         { type: "quartz", label: "MEDIUM", angle: Math.PI / 6, color: "#fb72dc", opening: 0.82 },
@@ -169,6 +170,28 @@
         }
         ctx.restore();
         for (const ore of ores) ore.draw(cx, cy);
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "700 12px 'Segoe UI', sans-serif";
+        for (const pocket of pockets) {
+          const angle = pocket.angle + gameState.collectorAngle;
+          const x = cx + Math.cos(angle) * outer * 0.83;
+          const y = cy + Math.sin(angle) * outer * 0.83;
+          ctx.fillStyle = pocket.color;
+          ctx.shadowColor = pocket.color;
+          ctx.shadowBlur = 10;
+          ctx.fillText(`${gameState.pocketTotals[pocket.type]}/${gameState.quota}`, x, y);
+          ctx.font = "600 8px 'Segoe UI', sans-serif";
+          ctx.fillText(pocket.label, x, y + 13);
+          ctx.font = "700 12px 'Segoe UI', sans-serif";
+        }
+        ctx.textAlign = "left";
+        ctx.font = "600 14px 'Segoe UI', sans-serif";
+        ctx.fillStyle = "#d7fbf5";
+        ctx.shadowBlur = 0;
+        ctx.fillText(`SCORE  ${gameState.score}`, 24, 34);
+        ctx.restore();
       }
 
       function frame(timestamp) {
