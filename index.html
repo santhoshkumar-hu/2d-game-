@@ -372,6 +372,34 @@
           ctx.fill();
           ctx.stroke();
         }
+        ctx.rotate(-gameState.turbineAngle);
+        const gaugeStart = -Math.PI * 0.78;
+        const gaugeSweep = Math.PI * 1.56;
+        const gaugeRadius = 45;
+        const safeRpm = Math.min(100, outer * 0.78 / 2.5);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(151, 196, 198, 0.34)";
+        ctx.beginPath();
+        ctx.arc(0, 0, gaugeRadius, gaugeStart, gaugeStart + gaugeSweep);
+        ctx.stroke();
+        ctx.strokeStyle = "#00f5d4";
+        ctx.shadowColor = "#00f5d4";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, gaugeRadius, gaugeStart, gaugeStart + gaugeSweep * gameState.rpm / 100);
+        ctx.stroke();
+        const safeAngle = gaugeStart + gaugeSweep * safeRpm / 100;
+        ctx.strokeStyle = "#ff5570";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(safeAngle) * (gaugeRadius - 5), Math.sin(safeAngle) * (gaugeRadius - 5));
+        ctx.lineTo(Math.cos(safeAngle) * (gaugeRadius + 5), Math.sin(safeAngle) * (gaugeRadius + 5));
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#d7fbf5";
+        ctx.textAlign = "center";
+        ctx.font = "700 11px 'Segoe UI', sans-serif";
+        ctx.fillText(`${Math.round(gameState.rpm)} RPM`, 0, 64);
         ctx.restore();
         for (const ore of ores) ore.draw(cx, cy);
         for (const particle of particles) {
